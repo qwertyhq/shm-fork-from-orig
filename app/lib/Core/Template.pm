@@ -59,6 +59,7 @@ sub init {
 
 # fake
 sub table { return 'templates' };
+sub dbh { shift->dbh_myisam };
 
 sub structure {
     return {
@@ -137,6 +138,7 @@ sub parse {
         cache => sub { $self->srv('Core::System::Cache') },
         currency => sub { $self->srv('Cloud::Currency') },
         profile => sub { $self->srv('Profile') },
+        env => \%ENV,
         $args{event_name} ? ( event_name => uc $args{event_name} ) : (),
         %{ $args{vars} }, # do not move it upper. It allows to override promo end others
         request => sub {
@@ -209,7 +211,7 @@ sub parse {
             ANYCASE     => 1,
             INTERPOLATE => 0,
             PRE_CHOMP   => 1,
-            EVAL_PERL   => 1,
+            EVAL_PERL   => 0,
         );
         Template->new({
             %tt_config,
