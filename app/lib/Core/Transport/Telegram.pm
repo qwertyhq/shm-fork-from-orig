@@ -1778,9 +1778,19 @@ sub web_auth {
         }
     }
 
-    if ( $args{uid} && $self->user->id($args{uid}) ) {
-        switch_user( $args{uid} );
-        if ( $args{bind_to_profile} ) {
+    if ( $args{bind_to_profile} ) {
+        # SECURITY: привязываем Telegram ТОЛЬКО к аккаунту из ВАЛИДНОЙ СЕССИИ
+        # запрашивающего. uid из тела ИГНОРИРУЕМ (маршрут skip_check_auth) — иначе
+        # любой с валидным TG-виджетом привязал бы свой Telegram к чужому uid (захват).
+        my $bind_sid  = $ENV{HTTP_SESSION_ID};
+        my $bind_sess = $bind_sid ? get_service('sessions')->validate( session_id => $bind_sid ) : undef;
+        unless ( $bind_sess && $bind_sess->user_id && $self->user->id( $bind_sess->user_id ) ) {
+            report->error('AUTH_REQUIRED');
+            $self->set_user_fail_attempt( 'web_auth', 3600, $self->telegram_ips );
+            return undef;
+        }
+        switch_user( $bind_sess->user_id );
+        if ( 1 ) {
             my $login2 = '@' . $in{id};
             unless ( $self->user->get_login2 ) {
                 $self->user->set( login2 => $login2 );

@@ -488,6 +488,14 @@ sub passwd_reset_request {
         return { msg => 'Successful' };
     }
 
+    # SECURITY: токен сброса доставляем ТОЛЬКО на email, привязанный к НАЙДЕННОМУ
+    # аккаунту, а НЕ на произвольный $args{email} из запроса. Иначе любой мог
+    # запросить сброс по чужому login и получить токен на свой адрес (захват аккаунта).
+    my $to_email = $self->user->email;
+    unless ( $to_email && is_email( $to_email ) ) {
+        return { msg => 'Successful' };  # нет доверенного адреса — молча не шлём (анти-enumeration)
+    }
+
     my $token = passgen( 35 );
     my $expires = time() + 3600;
 
@@ -503,7 +511,7 @@ sub passwd_reset_request {
         token => $token,
         link => $link || '',
         url => $url || '',
-        email => $args{email} || '',
+        email => $to_email,
         project_name => $project_name,
     );
 
@@ -518,7 +526,7 @@ sub passwd_reset_request {
     );
 
     $self->send_mail_message(
-        to => $args{email},
+        to => $to_email,
         subject => $subject,
         message => $message,
     );
