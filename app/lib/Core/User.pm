@@ -236,6 +236,19 @@ sub auth_api_safe {
         @_,
     );
 
+    # Rate-limit входа по паролю. set_user_fail_attempt лишь ИНКРЕМЕНТИЛ
+    # счётчик (ниже), но НИКОГДА его не проверял — brute-force пароля был
+    # ничем не ограничен. Здесь блокируем после 5 неудач за окно (180с).
+    # Тег идентичен тому, что строит set_user_fail_attempt (ref $self + метод + IP),
+    # поэтому читаем тот же ключ. Trusted-IP не инкрементятся → счётчик 0 → проходят.
+    my $fail_cache = $self->cache;
+    my $fail_tag = lc sprintf( "%s-%s-%s", ref $self, 'auth_api_safe', get_user_ip() || '' );
+    if ( $fail_cache && ( $fail_cache->get( $fail_tag ) || 0 ) >= 5 ) {
+        report->status( 429 );
+        report->add_error('Too many login attempts. Please try again later.');
+        return undef;
+    }
+
     my $user = $self->auth( %args );
     unless ( $user ) {
         report->status( 401 );
@@ -290,6 +303,10 @@ sub auth_api_safe {
 
         $otp->set_settings($user, verified_at => now());
     }
+
+    # Успешный вход — сбрасываем счётчик неудач, чтобы прошлые промахи
+    # не копились и не блокировали легитимного пользователя.
+    $fail_cache->delete( $fail_tag ) if $fail_cache;
 
     my $session_id = $user->gen_session->{id};
 
