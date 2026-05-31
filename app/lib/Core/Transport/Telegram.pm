@@ -1857,6 +1857,12 @@ sub web_auth {
             },
             $args{partner_id} ? ( partner_id => $args{partner_id} ) : (),
         );
+
+        # Пароль выдан случайным passgen — это НЕ выбор юзера. reg() ставит
+        # password_set_by_user=1; сбрасываем в 0, чтобы веб-кабинет дожал юзера
+        # задать СВОЙ пароль (через skipCurrent по подтверждённой почте).
+        $self->user->id( $user->{user_id} )->set_json( 'settings', { password_set_by_user => 0 } )
+            if $user;
     }
 
     if ( !$args{register_if_not_exists} && !$user ) {
