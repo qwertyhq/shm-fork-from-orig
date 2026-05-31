@@ -1781,6 +1781,14 @@ sub web_auth {
         }
     }
 
+    # RC-3: саморегистрация новых TG-юзеров при входе через веб-виджет.
+    # Маршрут v1.cgi жёстко шлёт register_if_not_exists=>0 (вшит в образ, не mount),
+    # поэтому включаем регистрацию здесь — ТОЛЬКО для прямого виджет-логина (хэш уже
+    # проверен выше), НЕ для bind_to_profile (привязка) и НЕ для OIDC (id_token/code).
+    # Существующий юзер находится find_user_by_tg раньше — на него флаг не влияет.
+    $args{register_if_not_exists} = 1
+        unless ( $args{bind_to_profile} || $args{id_token} || $args{code} );
+
     if ( $args{bind_to_profile} ) {
         # SECURITY: привязываем Telegram ТОЛЬКО к аккаунту из ВАЛИДНОЙ СЕССИИ
         # запрашивающего. uid из тела ИГНОРИРУЕМ (маршрут skip_check_auth) — иначе
