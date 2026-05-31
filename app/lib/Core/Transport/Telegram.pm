@@ -1764,7 +1764,10 @@ sub web_auth {
         use Digest::SHA qw(sha256 hmac_sha256_hex);
         my $secret_key = sha256( $token );
 
-        my $hex = hmac_sha256_hex(encode_utf8($data_check_string), $secret_key);
+        # НЕ оборачивать в encode_utf8: значения уже UTF-8-октеты (из uri_unescape),
+        # повторное кодирование ломает HMAC для не-ASCII имён (кириллица) -> 400.
+        # Идентично рабочему webapp_auth (см. выше), который encode_utf8 не вызывает.
+        my $hex = hmac_sha256_hex($data_check_string, $secret_key);
 
         unless ($hex eq $hash) {
             report->error('Telegram auth error');
