@@ -703,6 +703,9 @@ sub verify_email {
         delete $settings->{email_verify_code};
         delete $settings->{email_verify_expires};
         $settings->{email_verified} = 1;
+        # Дата привязки email (момент успешного подтверждения кода). Используется
+        # маркетингом для точной метрики «свежих привязок» (фронт фолбэчит на created).
+        $settings->{email_verified_at} = now();
 
         $self->set( settings => $settings );
 
