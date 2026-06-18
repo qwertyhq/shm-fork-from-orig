@@ -1,5 +1,44 @@
 .vscode
 .DS_Store
 .mcp.json
-docs/PR-43-analysis.md
-docs/infrastructure.md
+
+# --- Local-only / private artifacts (never commit to the public fork) ---
+# Agent & tooling state
+.claude/
+.claude copy/
+.serena/
+.playwright-mcp/
+.github/agents/
+.github/copilot-instructions.md
+
+# Private business templates & prod assets
+tempaltes/
+prod-files/
+nginx/
+security-audit/
+docs/
+SETUP-NEW-PC.md
+MERGE_NOTES.md
+CLAUDE.md
+docker-compose-prod.yml
+docker-compose-prop.yml
+docker-compose.staging.yml
+docker-compose.test.yml
+
+# Ad-hoc scripts, API dumps, archives
+*.py
+remna-api.json
+est-h2.json
+*.zip
+ws-server.pl
+ws+sse.zip
+
+# Screenshots, logs, captures, backups
+*.png
+*.jpg
+*.jpeg
+*.log
+tcpdump.txt
+shm-backup/
+shm-realtime/
+*backup*
