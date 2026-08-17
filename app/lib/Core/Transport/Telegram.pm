@@ -1522,6 +1522,12 @@ sub shmRegister {
     );
 
     if ( $user ) {
+        # Пароль выдан случайным passgen — юзер его никогда не видел. reg() ставит
+        # password_set_by_user=1, из-за чего кабинет показывал «пароль задан» и
+        # требовал ввести ТЕКУЩИЙ пароль при попытке задать свой. Сбрасываем в 0:
+        # тот же приём, что и в web_auth ниже.
+        $self->user->id( $user->{user_id} )->set_json( 'settings', { password_set_by_user => 0 } );
+
         $self->auth();
         if ( %start_args ) {
             my %utm;
