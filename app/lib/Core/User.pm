@@ -341,6 +341,18 @@ sub auth {
     return $user;
 }
 
+# Пароль храним только из печатных ASCII. Кириллица в пароле — это разные
+# байты на разных клавиатурах и раскладках (нормализация Unicode), человек
+# потом не может войти тем, что «точно набирал». Проверяем на входе и говорим
+# внятно, а не роняем запрос в 500.
+sub is_password_charset_ok {
+    my $self = shift;
+    my $password = shift;
+
+    return 0 unless defined $password;
+    return $password =~ /^[\x20-\x7E]+$/ ? 1 : 0;
+}
+
 sub passwd {
     my $self = shift;
     my %args = (
@@ -352,6 +364,12 @@ sub passwd {
     my $report = get_service('report');
     unless ( $args{password} ) {
         $report->add_error('Password is empty');
+        return undef;
+    }
+
+    unless ( $self->is_password_charset_ok( $args{password} ) ) {
+        $report->status( 400 );
+        $report->add_error('Password must contain only latin letters, digits and symbols');
         return undef;
     }
 
@@ -562,11 +580,19 @@ sub passwd_reset_verify {
         return { msg => 'Successful' };
     }
 
-    delete $settings->{reset_password_verify_token};
-    delete $settings->{reset_password_verify_expires};
-    $self->set( settings => $settings );
+    # Токен гасим только после того, как пароль реально принят: раньше он
+    # сжигался до passwd(), и отклонённый пароль оставлял человека и без нового
+    # пароля, и без рабочей ссылки — при бодром ответе «Password reset successful».
+    unless ( $self->passwd( password => $args{password} ) ) {
+        return undef;
+    }
 
-    $self->passwd( password => $args{password} );
+    # Перечитываем settings: passwd() успел поднять там password_set_by_user,
+    # и запись прочитанного до вызова снимка затёрла бы флаг.
+    my $fresh_settings = $self->get_settings;
+    delete $fresh_settings->{reset_password_verify_token};
+    delete $fresh_settings->{reset_password_verify_expires};
+    $self->set( settings => $fresh_settings );
 
     return { msg => 'Password reset successful' };
 }
@@ -754,6 +780,12 @@ sub reg_api_safe {
             report->add_error('Invalid captcha');
             return undef;
         }
+    }
+
+    unless ( $self->is_password_charset_ok( $args{password} ) ) {
+        report->status( 400 );
+        report->add_error('Password must contain only latin letters, digits and symbols');
+        return undef;
     }
 
     if ( $self->check_exists_logins( login => $args{login} ) ) {
