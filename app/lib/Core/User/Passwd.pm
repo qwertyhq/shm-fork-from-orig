@@ -5,12 +5,25 @@ use v5.14;
 use Digest::SHA qw(sha1_hex sha256_hex hmac_sha512);
 use Math::Random::Secure qw(rand);
 
+# Digest::SHA умирает на строках с символами > 255 («Wide character in
+# subroutine entry»), а JSON-декодер отдаёт пароль именно такой строкой: любой
+# пароль с кириллицей ронял и регистрацию, и вход. Приводим к UTF-8 байтам, и
+# только декодированные строки — пришедшие байтами не трогаем, поэтому хеши
+# ASCII-паролей остаются прежними.
+sub _octets {
+    my $str = shift;
+    return $str unless defined $str;
+    utf8::encode( $str ) if utf8::is_utf8( $str );
+    return $str;
+}
+
 # PBKDF2-HMAC-SHA512 (RFC 2898).
 # Args: ($password, $salt_bytes, $iterations, $dklen)
 # Returns: $dklen raw bytes of derived key.
 sub _pbkdf2 {
     my ( $password, $salt, $iterations, $dklen ) = @_;
     $dklen //= 32;
+    $password = _octets( $password );
 
     my $hlen        = 64;    # SHA-512 output is 64 bytes
     my $block_count = int( ( $dklen + $hlen - 1 ) / $hlen );
@@ -58,7 +71,7 @@ sub verify_password {
         return unpack( 'H*', $dk ) eq $expected ? 1 : 0;
     } else {
         # Legacy: sha1(login--password)
-        return sha1_hex( join '--', $login, $plain ) eq $stored ? 1 : 0;
+        return sha1_hex( join '--', _octets( $login ), _octets( $plain ) ) eq $stored ? 1 : 0;
     }
 }
 
